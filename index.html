@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Task Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0f13;
+    --surface: #16181f;
+    --surface2: #1e2029;
+    --surface3: #232635;
+    --border: #2a2d3a;
+    --accent: #5b8cff;
+    --accent2: #ff6b6b;
+    --accent3: #63e6be;
+    --accent4: #ffd43b;
+    --text: #e8eaf0;
+    --text-muted: #6b7080;
+    --text-dim: #3d4155;
+    --check-done-bg: #1e2f22;
+    --check-done-text: #4caf6e;
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 60% 40% at 20% 10%, rgba(91,140,255,0.06) 0%, transparent 70%),
+      radial-gradient(ellipse 50% 50% at 80% 80%, rgba(99,230,190,0.04) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+
+  .app {
+    position: relative; z-index: 1;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 24px 16px 80px;
+  }
+
+  /* ── Header ── */
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 24px; padding-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .header-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px; font-weight: 700;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .header-right { display: flex; align-items: center; gap: 8px; }
+  .header-date {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px; color: var(--text-dim);
+  }
+
+  .icon-btn {
+    display: flex; align-items: center; gap: 5px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-dim);
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+    padding: 5px 9px;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .icon-btn.danger:hover { border-color: var(--accent2); color: var(--accent2); }
+  .icon-btn.settings-active { border-color: var(--accent); color: var(--accent); background: rgba(91,140,255,0.1); }
+
+  /* ── Auto-reset badge ── */
+  .auto-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px; color: var(--accent3);
+    background: rgba(99,230,190,0.1);
+    border: 1px solid rgba(99,230,190,0.25);
+    border-radius: 4px; padding: 2px 6px;
+  }
+  .auto-dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--accent3);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; } 50% { opacity: 0.3; }
+  }
+
+  /* ── Progress ── */
+  .progress-wrap { margin-bottom: 28px; }
+  .progress-bar-bg { background: var(--surface); border-radius: 99px; height: 4px; overflow: hidden; }
+  .progress-bar-fill {
+    height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, var(--accent), var(--accent3));
+    transition: width 0.4s cubic-bezier(0.4,0,0.2,1);
+  }
+  .progress-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px; color: var(--text-dim);
+    margin-top: 6px; text-align: right;
+  }
+
+  /* ── Settings Panel ── */
+  .settings-panel {
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    margin-bottom: 16px;
+    overflow: hidden;
+    animation: fadeIn 0.2s ease;
+  }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
+
+  .settings-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .settings-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .settings-close {
+    background: none; border: none; color: var(--text-dim);
+    cursor: pointer; padding: 2px; transition: color 0.15s;
+  }
+  .settings-close:hover { color: var(--text); }
+
+  .settings-body { padding: 16px; }
+
+  .settings-section {
+    margin-bottom: 20px;
+  }
+  .settings-section:last-child { margin-bottom: 0; }
+
+  .settings-section-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px; font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .settings-section-title::after {
+    content: '';
+    flex: 1; height: 1px;
+    background: var(--border);
+  }
+
+  /* Task list editor */
+  .type-editor {
+    margin-bottom: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .type-editor-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 12px;
+    background: var(--surface2);
+    cursor: pointer; user-select: none;
+  }
+  .type-editor-header:active { background: var(--surface3); }
+  .type-editor-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px; font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  .type-editor-toggle svg {
+    width: 10px; height: 10px; color: var(--text-dim);
+    transition: transform 0.2s;
+  }
+  .type-editor.open .type-editor-toggle svg { transform: rotate(90deg); }
+  .type-editor-body { display: none; border-top: 1px solid var(--border); padding: 8px; }
+  .type-editor.open .type-editor-body { display: block; }
+
+  .task-tag-list {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    margin-bottom: 8px;
+  }
+  .task-tag {
+    display: flex; align-items: center; gap: 5px;
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 12px; color: var(--text);
+  }
+  .task-tag-del {
+    background: none; border: none;
+    color: var(--text-dim); cursor: pointer;
+    display: flex; align-items: center;
+    padding: 0; transition: color 0.12s;
+  }
+  .task-tag-del:hover { color: var(--accent2); }
+
+  .task-add-row {
+    display: flex; gap: 6px;
+  }
+  .task-add-input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 13px;
+    font-family: 'Noto Sans JP', sans-serif;
+    padding: 6px 10px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .task-add-input:focus { border-color: var(--accent); }
+  .task-add-confirm {
+    background: var(--accent);
+    border: none; border-radius: 6px;
+    color: #fff; font-size: 12px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 700; padding: 6px 12px;
+    cursor: pointer; transition: opacity 0.15s; white-space: nowrap;
+  }
+  .task-add-confirm:hover { opacity: 0.85; }
+
+  /* Auto reset settings */
+  .auto-reset-info {
+    display: flex; align-items: flex-start; gap: 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .auto-reset-icon { color: var(--accent3); flex-shrink: 0; margin-top: 1px; }
+  .auto-reset-text { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+  .auto-reset-text strong { color: var(--accent3); }
+  .auto-reset-next {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px; color: var(--text-dim);
+    margin-top: 6px; line-height: 1.8;
+  }
+
+  /* ── Member (大項目) ── */
+  .member {
+    margin-bottom: 10px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .member-header {
+    display: flex; align-items: center;
+    padding: 13px 16px; cursor: pointer;
+    user-select: none; gap: 10px;
+    transition: background 0.15s;
+  }
+  .member-header:active { background: var(--surface2); }
+  .member-chevron svg {
+    width: 13px; height: 13px;
+    color: var(--text-muted);
+    transition: transform 0.25s cubic-bezier(0.4,0,0.2,1);
+  }
+  .member.open .member-chevron svg { transform: rotate(90deg); }
+  .member-avatar {
+    width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+    font-family: 'Space Mono', monospace;
+    flex-shrink: 0; color: #fff;
+  }
+  .member-name { font-size: 15px; font-weight: 700; flex: 1; }
+  .member-mini-bar { width: 48px; height: 3px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .member-mini-fill { height: 100%; border-radius: 99px; background: var(--accent3); transition: width 0.4s; }
+  .member-progress {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px; color: var(--text-dim);
+    background: var(--surface2); border-radius: 99px; padding: 3px 9px;
+  }
+  .member-body { display: none; padding: 0 0 10px; border-top: 1px solid var(--border); }
+  .member.open .member-body { display: block; }
+
+  /* ── Task type (中項目) ── */
+  .task-type {
+    margin: 8px 12px 0;
+    border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface2); overflow: hidden;
+  }
+  .task-type-header {
+    display: flex; align-items: center;
+    padding: 9px 13px; cursor: pointer;
+    user-select: none; gap: 8px;
+    transition: background 0.15s;
+  }
+  .task-type-header:active { background: rgba(255,255,255,0.02); }
+  .type-chevron svg {
+    width: 10px; height: 10px; color: var(--text-dim);
+    transition: transform 0.2s cubic-bezier(0.4,0,0.2,1);
+  }
+  .task-type.open .type-chevron svg { transform: rotate(90deg); }
+
+  .type-pill {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px; font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 2px 8px; border-radius: 4px;
+  }
+  .type-monthly .type-pill { background: rgba(91,140,255,0.15); color: #5b8cff; }
+  .type-weekly  .type-pill { background: rgba(99,230,190,0.15); color: #63e6be; }
+  .type-daily   .type-pill { background: rgba(255,212,59,0.15);  color: #ffd43b; }
+  .type-event   .type-pill { background: rgba(255,107,107,0.15); color: #ff6b6b; }
+
+  .type-auto-tag {
+    font-family: 'Space Mono', monospace;
+    font-size: 8px; color: var(--accent3);
+    border: 1px solid rgba(99,230,190,0.3);
+    border-radius: 3px; padding: 1px 5px;
+  }
+
+  .type-count {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px; color: var(--text-dim);
+    margin-left: auto;
+  }
+  .type-reset-btn {
+    display: flex; align-items: center; gap: 4px;
+    background: transparent;
+    border: 1px solid transparent; border-radius: 4px;
+    color: var(--text-dim);
+    font-size: 9px; font-family: 'Space Mono', monospace;
+    padding: 3px 6px; cursor: pointer;
+    transition: all 0.15s; flex-shrink: 0; margin-left: 4px;
+  }
+  .type-reset-btn:hover { border-color: var(--accent2); color: var(--accent2); background: rgba(255,107,107,0.08); }
+
+  .task-type-body { display: none; border-top: 1px solid var(--border); padding: 4px 0 6px; }
+  .task-type.open .task-type-body { display: block; }
+
+  /* ── Task item (小項目) ── */
+  .task-item {
+    display: flex; align-items: center;
+    padding: 8px 13px; gap: 10px;
+    cursor: pointer; user-select: none;
+    transition: background 0.12s;
+  }
+  .task-item:active { background: rgba(255,255,255,0.02); }
+  .task-check {
+    width: 17px; height: 17px; border-radius: 5px;
+    border: 1.5px solid var(--border);
+    background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: all 0.15s;
+  }
+  .task-item.done .task-check { border-color: var(--check-done-text); background: var(--check-done-bg); }
+  .task-check svg {
+    width: 9px; height: 9px;
+    opacity: 0; transform: scale(0.4);
+    transition: all 0.15s cubic-bezier(0.4,0,0.2,1);
+    color: var(--check-done-text);
+  }
+  .task-item.done .task-check svg { opacity: 1; transform: scale(1); }
+  .task-name { font-size: 13px; color: var(--text); line-height: 1.5; transition: color 0.15s; }
+  .task-item.done .task-name { color: var(--text-dim); text-decoration: line-through; text-decoration-color: var(--text-dim); }
+
+  .add-task-inline {
+    display: flex; align-items: center; gap: 6px;
+    margin: 4px 13px 0;
+    padding: 5px 10px;
+    background: transparent;
+    border: 1px dashed var(--text-dim); border-radius: 5px;
+    color: var(--text-dim); font-size: 11px;
+    font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer; width: calc(100% - 26px);
+    transition: all 0.15s;
+  }
+  .add-task-inline:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Avatar colors */
+  .av-0 { background: linear-gradient(135deg,#5b8cff,#3a5fd8); }
+  .av-1 { background: linear-gradient(135deg,#ff6b6b,#d84040); }
+  .av-2 { background: linear-gradient(135deg,#63e6be,#2db88a); }
+  .av-3 { background: linear-gradient(135deg,#ffd43b,#e0a800); }
+  .av-4 { background: linear-gradient(135deg,#c084fc,#9333ea); }
+  .av-5 { background: linear-gradient(135deg,#fb923c,#ea5c00); }
+  .av-6 { background: linear-gradient(135deg,#38bdf8,#0284c7); }
+  .av-7 { background: linear-gradient(135deg,#a3e635,#65a30d); }
+
+  /* type editor pill colors */
+  .pill-monthly { background: rgba(91,140,255,0.15); color: #5b8cff; }
+  .pill-weekly  { background: rgba(99,230,190,0.15); color: #63e6be; }
+  .pill-daily   { background: rgba(255,212,59,0.15);  color: #ffd43b; }
+  .pill-event   { background: rgba(255,107,107,0.15); color: #ff6b6b; }
+
+  /* Add member */
+  .add-member-btn {
+    display: flex; align-items: center; justify-content: center;
+    gap: 8px; width: 100%; padding: 12px; margin-top: 8px;
+    background: var(--surface); border: 1px dashed var(--border);
+    border-radius: var(--radius); color: var(--text-muted);
+    font-size: 13px; font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .add-member-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(91,140,255,0.05); }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+    z-index: 100; display: none;
+    align-items: flex-end; justify-content: center;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    padding: 20px 20px 32px;
+    width: 100%; max-width: 720px;
+    animation: slideUp 0.25s cubic-bezier(0.4,0,0.2,1);
+  }
+  @keyframes slideUp { from { transform:translateY(40px); opacity:0; } to { transform:none; opacity:1; } }
+  .modal-title {
+    font-size: 12px; color: var(--text-muted);
+    margin-bottom: 12px;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .modal-input {
+    width: 100%; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); font-size: 16px;
+    font-family: 'Noto Sans JP', sans-serif;
+    padding: 12px 14px; outline: none; margin-bottom: 12px;
+    transition: border-color 0.15s;
+  }
+  .modal-input:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; gap: 8px; }
+  .modal-confirm {
+    flex: 1; background: var(--accent); color: #fff;
+    border: none; border-radius: 8px; padding: 12px;
+    font-size: 14px; font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 700; cursor: pointer; transition: opacity 0.15s;
+  }
+  .modal-confirm:hover { opacity: 0.85; }
+  .modal-cancel {
+    background: var(--surface2); color: var(--text-muted);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px 20px; font-size: 14px;
+    font-family: 'Noto Sans JP', sans-serif; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .modal-cancel:hover { background: var(--bg); }
+
+  /* Context menu */
+  .ctx-menu {
+    position: fixed; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 4px; z-index: 200; min-width: 140px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.4); display: none;
+  }
+  .ctx-menu.active { display: block; }
+  .ctx-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px; font-size: 13px;
+    color: var(--text-muted); cursor: pointer;
+    border-radius: 5px; transition: all 0.1s;
+  }
+  .ctx-item:hover { background: var(--surface2); color: var(--text); }
+  .ctx-item.danger:hover { background: rgba(255,107,107,0.1); color: var(--accent2); }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(10px);
+    background: var(--surface); border: 1px solid var(--accent3);
+    border-radius: 8px; padding: 10px 18px;
+    font-size: 12px; color: var(--accent3);
+    font-family: 'Space Mono', monospace;
+    opacity: 0; transition: all 0.3s;
+    z-index: 300; white-space: nowrap; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 480px) {
+    .app { padding: 14px 10px 60px; }
+    .member-name { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <span class="header-title">Task Tracker</span>
+    <div class="header-right">
+      <div class="auto-badge" id="auto-badge" style="display:none">
+        <div class="auto-dot"></div>
+        AUTO
+      </div>
+      <button class="icon-btn" id="settings-btn" onclick="toggleSettings()">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" width="11" height="11">
+          <circle cx="8" cy="8" r="2.5"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.42 1.42M11.53 11.53l1.42 1.42M3.05 12.95l1.42-1.42M11.53 4.47l1.42-1.42"/>
+        </svg>
+        設定
+      </button>
+      <button class="icon-btn danger" onclick="resetAll()">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" width="10" height="10"><path d="M1 8a7 7 0 1 0 1.5-4.3"/><path d="M1 2v4h4"/></svg>
+        RESET
+      </button>
+      <span class="header-date" id="date-display"></span>
+    </div>
+  </div>
+
+  <!-- Settings Panel -->
+  <div class="settings-panel" id="settings-panel" style="display:none">
+    <div class="settings-header">
+      <span class="settings-title">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" width="12" height="12" style="margin-right:6px;vertical-align:middle">
+          <circle cx="8" cy="8" r="2.5"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.42 1.42M11.53 11.53l1.42 1.42M3.05 12.95l1.42-1.42M11.53 4.47l1.42-1.42"/>
+        </svg>
+        グローバル設定
+      </span>
+      <button class="settings-close" onclick="toggleSettings()">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M3 3l10 10M13 3L3 13"/></svg>
+      </button>
+    </div>
+    <div class="settings-body">
+
+      <!-- Task list editor -->
+      <div class="settings-section">
+        <div class="settings-section-title">タスク一覧の編集（全メンバーに反映）</div>
+        <div id="type-editors"></div>
+        <div style="margin-top:8px;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-size:11px;color:var(--text-dim);line-height:1.7;">
+          ⚠ タスクを追加すると全メンバーに追加されます。<br>
+          タスクを削除すると全メンバーから削除されます（チェック状態も消えます）。
+        </div>
+      </div>
+
+      <!-- Auto reset info -->
+      <div class="settings-section">
+        <div class="settings-section-title">自動リセット</div>
+        <div class="auto-reset-info">
+          <div class="auto-reset-icon">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16"><circle cx="8" cy="8" r="6"/><path d="M8 4v4l2.5 2.5"/></svg>
+          </div>
+          <div>
+            <div class="auto-reset-text">
+              <strong>日次</strong> タスクは毎日 <strong>JST 05:00</strong> に自動リセット。<br>
+              <strong>週次</strong> タスクは毎週 <strong>金曜日 JST 05:00</strong> に自動リセット。<br>
+              月次・イベントは自動リセットの対象外です。
+            </div>
+            <div class="auto-reset-next" id="next-reset-time">計算中...</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <div class="progress-label" id="progress-label">0 / 0 完了</div>
+  </div>
+
+  <div id="members-container"></div>
+
+  <button class="add-member-btn" onclick="openAddMember()">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="8" y1="2" x2="8" y2="14"/><line x1="2" y1="8" x2="14" y2="8"/></svg>
+    メンバーを追加
+  </button>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">追加</div>
+    <input class="modal-input" id="modal-input" placeholder="名前を入力..." />
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeModal()">キャンセル</button>
+      <button class="modal-confirm" onclick="confirmModal()">追加</button>
+    </div>
+  </div>
+</div>
+
+<!-- Context menu -->
+<div class="ctx-menu" id="ctx-menu">
+  <div class="ctx-item danger" id="ctx-delete">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" width="12" height="12"><path d="M2 4h12"/><path d="M5 4V2h6v2"/><path d="M3 4l1 10h8l1-10"/></svg>
+    削除
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── Master task definitions (source of truth for settings panel) ───
+// Stored separately in localStorage so edits persist
+const DEFAULT_TASK_DEFS = [
+  { key: 'monthly', label: '月次',     autoReset: false,           tasks: ['終結令','彷徨う源獣'] },
+  { key: 'weekly',  label: '週次',     autoReset: 'weekly_friday', tasks: ['マイクロ軍団','兵士演習','深空秘境','部族偵察','変異体貴重品確認','ガチャ／祈願／奉納','次元の裂け目'] },
+  { key: 'daily',   label: '日次',     autoReset: 'daily',         tasks: ['デイリータスク','アリーナ','種間'] },
+  { key: 'event',   label: 'イベント', autoReset: false,           tasks: [] },
+];
+
+const MEMBER_NAMES = ['たまごめん','ニューデーン','たいつむりZ','Heft','Luft','licht','Duft','sicht'];
+
+// ─── Load / Save ─────────────────────────────────────────────────
+function loadTaskDefs() {
+  try { const s = localStorage.getItem('tt_defs_v5'); if (s) return JSON.parse(s); } catch(e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_TASK_DEFS));
+}
+function saveTaskDefs() { try { localStorage.setItem('tt_defs_v5', JSON.stringify(taskDefs)); } catch(e) {} }
+
+function loadState() {
+  try { const s = localStorage.getItem('tt_state_v5'); if (s) return JSON.parse(s); } catch(e) {}
+  return buildDefaultState();
+}
+function saveState() { try { localStorage.setItem('tt_state_v5', JSON.stringify(state)); } catch(e) {} }
+
+function loadAutoResetMeta() {
+  try { const s = localStorage.getItem('tt_autoreset_v5'); if (s) return JSON.parse(s); } catch(e) {}
+  return { lastDailyDate: '', lastWeeklyFriday: '' };
+}
+function saveAutoResetMeta(meta) { try { localStorage.setItem('tt_autoreset_v5', JSON.stringify(meta)); } catch(e) {} }
+
+function genId() { return 'x' + Math.random().toString(36).slice(2) + Date.now().toString(36); }
+
+function buildDefaultState() {
+  return MEMBER_NAMES.map((name, i) => buildMember(name, i % 8, 'mem_' + i));
+}
+
+function buildMember(name, colorIdx, id) {
+  return {
+    id: id || genId(), name, colorIdx, open: false,
+    types: taskDefs.map(t => ({
+      key: t.key, open: false,
+      tasks: t.tasks.map(n => ({ id: genId(), name: n, done: false }))
+    }))
+  };
+}
+
+let taskDefs = loadTaskDefs();
+let state    = loadState();
+
+// ─── Helpers ─────────────────────────────────────────────────────
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function memberStats(mem) {
+  let total = 0, done = 0;
+  mem.types.forEach(t => { total += t.tasks.length; done += t.tasks.filter(x=>x.done).length; });
+  return { total, done, pct: total > 0 ? Math.round(done/total*100) : 0 };
+}
+function initials(name) { return [...name].slice(0,2).join('').toUpperCase(); }
+function jstTaskDay(date) {
+  const shifted = new Date(date.getTime() + (9 - 5) * 3600000);
+  return shifted.toISOString().slice(0, 10);
+}
+
+// Returns "YYYY-Www-fri" string representing the current JST week's Friday key
+// Week "flips" at JST Friday 05:00
+function jstWeeklyFridayKey(date) {
+  const jstMs = date.getTime() + 9 * 3600000;
+  const jstDate = new Date(jstMs);
+  // day of week in JST (0=Sun…5=Fri…6=Sat)
+  const dow = jstDate.getUTCDay();
+  const jstHour = jstDate.getUTCHours();
+  // If it's Friday but before 05:00, still belongs to "last week's cycle"
+  // We define the cycle key as the ISO date of the Friday that starts this cycle
+  // Find days since last Friday 05:00
+  let daysBack;
+  if (dow === 5) {
+    daysBack = jstHour < 5 ? 7 : 0;
+  } else if (dow > 5) {
+    daysBack = dow - 5;
+  } else {
+    daysBack = dow + 2; // 0=Sun→2, 1=Mon→3, 2=Tue→4, 3=Wed→5, 4=Thu→6
+  }
+  const fridayMs = jstMs - daysBack * 86400000;
+  return new Date(fridayMs).toISOString().slice(0, 10);
+}
+
+// ─── Auto-reset logic ─────────────────────────────────────────────
+function checkAutoReset() {
+  const meta = loadAutoResetMeta();
+  const now = new Date();
+  const todayKey  = jstTaskDay(now);
+  const weeklyKey = jstWeeklyFridayKey(now);
+
+  const dailyKeys  = taskDefs.filter(t => t.autoReset === 'daily').map(t => t.key);
+  const weeklyKeys = taskDefs.filter(t => t.autoReset === 'weekly_friday').map(t => t.key);
+
+  let resetDailyDone  = false;
+  let resetWeeklyDone = false;
+
+  if (meta.lastDailyDate !== todayKey && dailyKeys.length) {
+    state.forEach(m => m.types.forEach(t => {
+      if (dailyKeys.includes(t.key)) t.tasks.forEach(task => { task.done = false; resetDailyDone = true; });
+    }));
+    meta.lastDailyDate = todayKey;
+  }
+
+  if (meta.lastWeeklyFriday !== weeklyKey && weeklyKeys.length) {
+    state.forEach(m => m.types.forEach(t => {
+      if (weeklyKeys.includes(t.key)) t.tasks.forEach(task => { task.done = false; resetWeeklyDone = true; });
+    }));
+    meta.lastWeeklyFriday = weeklyKey;
+  }
+
+  saveAutoResetMeta(meta);
+  if (resetDailyDone || resetWeeklyDone) {
+    saveState();
+    const labels = [];
+    if (resetDailyDone)  labels.push('日次');
+    if (resetWeeklyDone) labels.push('週次');
+    showToast(`${labels.join('・')} タスクを自動リセットしました`);
+  }
+}
+
+// Returns next JST 05:00 reset time in UTC
+function nextDailyResetUTC(now) {
+  const jstNowMs = now.getTime() + 9 * 3600000;
+  const jstMidnight = new Date(jstNowMs);
+  jstMidnight.setUTCHours(0, 0, 0, 0);
+  let reset = new Date(jstMidnight.getTime() + 5 * 3600000 - 9 * 3600000); // 05:00 JST → UTC
+  if (reset.getTime() <= now.getTime()) reset = new Date(reset.getTime() + 86400000);
+  return reset;
+}
+
+// Returns next JST Friday 05:00 reset time in UTC
+function nextWeeklyResetUTC(now) {
+  const jstNowMs = now.getTime() + 9 * 3600000;
+  const jstDate = new Date(jstNowMs);
+  const dow = jstDate.getUTCDay(); // 0=Sun…5=Fri
+  const jstHour = jstDate.getUTCHours();
+  // days until next Friday 05:00 JST
+  let daysUntilFri = (5 - dow + 7) % 7;
+  if (daysUntilFri === 0 && jstHour >= 5) daysUntilFri = 7; // already past this Friday's 05:00
+  if (daysUntilFri === 0 && jstHour < 5)  daysUntilFri = 0; // today is Friday, not yet 05:00
+  const jstFridayMidnight = new Date(jstNowMs);
+  jstFridayMidnight.setUTCHours(0, 0, 0, 0);
+  const resetJST = new Date(jstFridayMidnight.getTime() + daysUntilFri * 86400000 + 5 * 3600000);
+  return new Date(resetJST.getTime() - 9 * 3600000); // to UTC
+}
+
+function formatCountdown(diffMs) {
+  const totalMin = Math.floor(diffMs / 60000);
+  const hh = Math.floor(totalMin / 60);
+  const mm = totalMin % 60;
+  if (hh > 0) return `あと${hh}時間${mm}分`;
+  return `あと${mm}分`;
+}
+
+function nextResetLines() {
+  const now = new Date();
+  const daily  = nextDailyResetUTC(now);
+  const weekly = nextWeeklyResetUTC(now);
+  const toJSTStr = utc => new Date(utc.getTime() + 9*3600000).toISOString().slice(0,16).replace('T',' ');
+  return [
+    `日次 次回リセット: JST ${toJSTStr(daily).slice(5)} (${formatCountdown(daily - now)})`,
+    `週次 次回リセット: JST ${toJSTStr(weekly).slice(5)} (${formatCountdown(weekly - now)})`,
+  ];
+}
+
+// Schedule a check every minute
+function scheduleAutoReset() {
+  checkAutoReset();
+  updateNextResetLabel();
+  setInterval(() => {
+    checkAutoReset();
+    updateNextResetLabel();
+    render();
+  }, 60000);
+}
+
+function updateNextResetLabel() {
+  const el = document.getElementById('next-reset-time');
+  if (el) el.innerHTML = nextResetLines().join('<br>');
+}
+
+// ─── Render ───────────────────────────────────────────────────────
+function render() {
+  const container = document.getElementById('members-container');
+  container.innerHTML = '';
+
+  state.forEach(mem => {
+    const stats = memberStats(mem);
+    const el = document.createElement('div');
+    el.className = 'member' + (mem.open ? ' open' : '');
+
+    const typesHtml = mem.types.map(t => {
+      const def = taskDefs.find(x => x.key === t.key);
+      if (!def) return '';
+      const doneCnt = t.tasks.filter(x => x.done).length;
+
+      const tasksHtml = t.tasks.map(task => `
+        <div class="task-item${task.done?' done':''}" onclick="toggleTask('${mem.id}','${t.key}','${task.id}')">
+          <div class="task-check">
+            <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 6l3 3 5-5"/></svg>
+          </div>
+          <span class="task-name">${esc(task.name)}</span>
+        </div>
+      `).join('');
+
+      const autoTag = def.autoReset ? `<span class="type-auto-tag">AUTO</span>` : '';
+
+      return `
+        <div class="task-type type-${t.key}${t.open?' open':''}">
+          <div class="task-type-header" onclick="toggleType('${mem.id}','${t.key}')">
+            <div class="type-chevron">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 4l4 4-4 4"/></svg>
+            </div>
+            <span class="type-pill">${def.label}</span>
+            ${autoTag}
+            <span class="type-count">${doneCnt}/${t.tasks.length}</span>
+            <button class="type-reset-btn" onclick="resetType(event,'${mem.id}','${t.key}')" title="${def.label}をリセット">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" width="9" height="9"><path d="M1 8a7 7 0 1 0 1.5-4.3"/><path d="M1 2v4h4"/></svg>
+              RST
+            </button>
+          </div>
+          <div class="task-type-body">
+            ${tasksHtml}
+            <button class="add-task-inline" onclick="openAddTask('${mem.id}','${t.key}')">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" width="9" height="9"><line x1="8" y1="2" x2="8" y2="14"/><line x1="2" y1="8" x2="14" y2="8"/></svg>
+              タスクを追加
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    el.innerHTML = `
+      <div class="member-header" onclick="toggleMember('${mem.id}')" oncontextmenu="openCtx(event,'member','${mem.id}')">
+        <div class="member-chevron">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 4l4 4-4 4"/></svg>
+        </div>
+        <div class="member-avatar av-${mem.colorIdx}">${esc(initials(mem.name))}</div>
+        <span class="member-name">${esc(mem.name)}</span>
+        <div class="member-mini-bar">
+          <div class="member-mini-fill" style="width:${stats.pct}%"></div>
+        </div>
+        <span class="member-progress">${stats.done}/${stats.total}</span>
+      </div>
+      <div class="member-body">${typesHtml}</div>
+    `;
+    container.appendChild(el);
+  });
+
+  updateGlobal();
+}
+
+function updateGlobal() {
+  let total = 0, done = 0;
+  state.forEach(m => { const s = memberStats(m); total += s.total; done += s.done; });
+  const pct = total > 0 ? Math.round(done/total*100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-label').textContent = `${done} / ${total} 完了`;
+}
+
+// ─── Settings Panel ───────────────────────────────────────────────
+let settingsOpen = false;
+
+function toggleSettings() {
+  settingsOpen = !settingsOpen;
+  const panel = document.getElementById('settings-panel');
+  const btn   = document.getElementById('settings-btn');
+  panel.style.display = settingsOpen ? 'block' : 'none';
+  btn.classList.toggle('settings-active', settingsOpen);
+  if (settingsOpen) { renderSettingsPanel(); updateNextResetLabel(); }
+}
+
+function renderSettingsPanel() {
+  const container = document.getElementById('type-editors');
+  container.innerHTML = '';
+
+  taskDefs.forEach(def => {
+    const div = document.createElement('div');
+    div.className = 'type-editor';
+    div.id = `te_${def.key}`;
+
+    const tagsHtml = def.tasks.map(name => `
+      <div class="task-tag">
+        <span>${esc(name)}</span>
+        <button class="task-tag-del" onclick="globalDeleteTask('${def.key}', ${JSON.stringify(name).replace(/'/g,"\\'")})" title="削除">
+          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" width="10" height="10"><path d="M2 2l8 8M10 2L2 10"/></svg>
+        </button>
+      </div>
+    `).join('');
+
+    div.innerHTML = `
+      <div class="task-type-header type-editor-header" onclick="toggleTypeEditor('${def.key}')">
+        <div class="type-editor-toggle">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 4l4 4-4 4"/></svg>
+        </div>
+        <span class="type-editor-label pill-${def.key}" style="padding:2px 8px;border-radius:4px;font-family:'Space Mono',monospace;font-size:10px;font-weight:700;letter-spacing:0.08em;">${def.label}</span>
+        <span style="font-family:'Space Mono',monospace;font-size:9px;color:var(--text-dim);margin-left:auto;">${def.tasks.length}件</span>
+        ${def.autoReset ? '<span style="font-family:\'Space Mono\',monospace;font-size:8px;color:var(--accent3);border:1px solid rgba(99,230,190,0.3);border-radius:3px;padding:1px 5px;margin-left:6px;">AUTO RESET</span>' : ''}
+      </div>
+      <div class="type-editor-body">
+        <div class="task-tag-list" id="tags_${def.key}">${tagsHtml || '<span style="font-size:11px;color:var(--text-dim);">タスクなし</span>'}</div>
+        <div class="task-add-row">
+          <input class="task-add-input" id="input_${def.key}" placeholder="新しいタスク名..." onkeydown="if(event.key==='Enter')globalAddTask('${def.key}')">
+          <button class="task-add-confirm" onclick="globalAddTask('${def.key}')">追加</button>
+        </div>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function toggleTypeEditor(key) {
+  const el = document.getElementById(`te_${key}`);
+  if (el) el.classList.toggle('open');
+}
+
+// Global add: add task to def + all members
+function globalAddTask(typeKey) {
+  const input = document.getElementById(`input_${typeKey}`);
+  const name = input.value.trim();
+  if (!name) return;
+
+  // Add to def
+  const def = taskDefs.find(x => x.key === typeKey);
+  if (!def) return;
+  if (def.tasks.includes(name)) { showToast('同じ名前のタスクがすでにあります'); return; }
+  def.tasks.push(name);
+  saveTaskDefs();
+
+  // Add to all members
+  state.forEach(m => {
+    const t = m.types.find(x => x.key === typeKey);
+    if (t) t.tasks.push({ id: genId(), name, done: false });
+  });
+  saveState();
+
+  input.value = '';
+  renderSettingsPanel();
+  // re-open the editor
+  const el = document.getElementById(`te_${typeKey}`);
+  if (el) el.classList.add('open');
+  render();
+  showToast(`「${name}」を全メンバーに追加しました`);
+}
+
+// Global delete: remove task from def + all members
+function globalDeleteTask(typeKey, taskName) {
+  if (!confirm(`「${taskName}」を全メンバーから削除しますか？`)) return;
+
+  const def = taskDefs.find(x => x.key === typeKey);
+  if (def) def.tasks = def.tasks.filter(n => n !== taskName);
+  saveTaskDefs();
+
+  state.forEach(m => {
+    const t = m.types.find(x => x.key === typeKey);
+    if (t) t.tasks = t.tasks.filter(x => x.name !== taskName);
+  });
+  saveState();
+
+  renderSettingsPanel();
+  const el = document.getElementById(`te_${typeKey}`);
+  if (el) el.classList.add('open');
+  render();
+  showToast(`「${taskName}」を全メンバーから削除しました`);
+}
+
+// ─── Toggles ─────────────────────────────────────────────────────
+function toggleMember(id) {
+  const m = state.find(x => x.id === id);
+  if (m) { m.open = !m.open; saveState(); render(); }
+}
+function toggleType(memId, typeKey) {
+  const m = state.find(x => x.id === memId);
+  if (!m) return;
+  const t = m.types.find(x => x.key === typeKey);
+  if (t) { t.open = !t.open; saveState(); render(); }
+}
+function toggleTask(memId, typeKey, taskId) {
+  const m = state.find(x => x.id === memId);
+  if (!m) return;
+  const t = m.types.find(x => x.key === typeKey);
+  if (!t) return;
+  const task = t.tasks.find(x => x.id === taskId);
+  if (task) { task.done = !task.done; saveState(); render(); }
+}
+
+// ─── Modal ───────────────────────────────────────────────────────
+let modalCb = null;
+function openModal(title, ph, cb) {
+  modalCb = cb;
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-input').placeholder = ph;
+  document.getElementById('modal-input').value = '';
+  document.getElementById('modal-overlay').classList.add('active');
+  setTimeout(() => document.getElementById('modal-input').focus(), 50);
+}
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('active');
+  modalCb = null;
+}
+function confirmModal() {
+  const val = document.getElementById('modal-input').value.trim();
+  if (!val) return;
+  if (modalCb) modalCb(val);
+  closeModal();
+}
+document.getElementById('modal-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') confirmModal();
+  if (e.key === 'Escape') closeModal();
+});
+document.getElementById('modal-overlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+});
+
+function openAddTask(memId, typeKey) {
+  const def = taskDefs.find(x => x.key === typeKey);
+  openModal(`${def ? def.label : ''}タスクを追加`, 'タスク名...', name => {
+    const m = state.find(x => x.id === memId);
+    if (!m) return;
+    const t = m.types.find(x => x.key === typeKey);
+    if (t) { t.tasks.push({ id: genId(), name, done: false }); saveState(); render(); }
+  });
+}
+
+function openAddMember() {
+  openModal('メンバーを追加', 'メンバー名...', name => {
+    state.push(buildMember(name, state.length % 8));
+    saveState(); render();
+  });
+}
+
+// ─── Context menu ────────────────────────────────────────────────
+let ctxTarget = null;
+function openCtx(e, type, ...args) {
+  e.preventDefault(); e.stopPropagation();
+  ctxTarget = { type, args };
+  const menu = document.getElementById('ctx-menu');
+  menu.style.left = Math.min(e.clientX, window.innerWidth - 160) + 'px';
+  menu.style.top  = Math.min(e.clientY, window.innerHeight - 80) + 'px';
+  menu.classList.add('active');
+}
+document.getElementById('ctx-delete').onclick = () => {
+  if (!ctxTarget) return;
+  if (ctxTarget.type === 'member') state = state.filter(m => m.id !== ctxTarget.args[0]);
+  saveState(); render();
+  document.getElementById('ctx-menu').classList.remove('active');
+};
+document.addEventListener('click', () => document.getElementById('ctx-menu').classList.remove('active'));
+
+// ─── Reset ───────────────────────────────────────────────────────
+function resetAll() {
+  if (!confirm('全メンバーの全タスクをリセットしますか？')) return;
+  state.forEach(m => m.types.forEach(t => t.tasks.forEach(task => task.done = false)));
+  saveState(); render();
+}
+
+function resetType(e, memId, typeKey) {
+  e.stopPropagation();
+  const m = state.find(x => x.id === memId);
+  if (!m) return;
+  const t = m.types.find(x => x.key === typeKey);
+  if (!t) return;
+  const def = taskDefs.find(x => x.key === typeKey);
+  if (!confirm(`${m.name} の「${def ? def.label : typeKey}」タスクをリセットしますか？`)) return;
+  t.tasks.forEach(task => task.done = false);
+  saveState(); render();
+}
+
+// ─── Toast ───────────────────────────────────────────────────────
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ─── Date ────────────────────────────────────────────────────────
+function updateDate() {
+  const d = new Date();
+  const days = ['日','月','火','水','木','金','土'];
+  const jst  = new Date(d.getTime() + 9 * 3600000);
+  document.getElementById('date-display').textContent =
+    `${jst.getUTCMonth()+1}/${jst.getUTCDate()} (${days[jst.getUTCDay()]})`;
+}
+
+// ─── Init ────────────────────────────────────────────────────────
+updateDate();
+scheduleAutoReset();
+render();
+
+// Show auto badge if any type has autoReset
+if (taskDefs.some(t => t.autoReset)) {
+  document.getElementById('auto-badge').style.display = 'inline-flex';
+}
+</script>
+</body>
+</html>
